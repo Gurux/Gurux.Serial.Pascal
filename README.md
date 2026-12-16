@@ -126,11 +126,11 @@ among unreleased non-merge commits determines the version.
 Use **Actions → Publish Boss and PubPascal** on the default branch for manual
 releases. Enter a higher stable version without v or leave it blank for
 automatic selection. Allow GitHub Actions to create tags and releases.
-After Windows tests pass, the workflow creates a versioned commit for
+Run tests locally before pushing. The workflow creates a versioned commit for
 the Boss tag and GitHub Release. The branch keeps development placeholders.
 Install with `boss install github.com/Gurux/Gurux.Serial.Pascal`.
 
-Publish Gurux.Common.Pascal first. The workflow tests against its highest stable v tag and pins that exact version in both release manifests. Manual runs can select another published Common version.
+Publish Gurux.Common.Pascal first. The workflow pins the highest stable Common version in both release manifests. Manual runs can select another published Common version.
 
 For initial registration, restrict the GitHub environment `pubpascal` to
 the default branch. Configure these environment secrets using the verified

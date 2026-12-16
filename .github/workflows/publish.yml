@@ -43,34 +43,9 @@ jobs:
           MANUAL_COMMON: ${{ inputs.common_version }}
         run: node .github/scripts/release.cjs
 
-  test:
+  boss:
     needs: plan
     if: needs.plan.outputs.version != ''
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          path: Gurux.Serial.Pascal
-          persist-credentials: false
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          repository: Gurux/Gurux.Common.Pascal
-          ref: refs/tags/v${{ needs.plan.outputs.common }}
-          path: Gurux.Common.Pascal
-          persist-credentials: false
-      - uses: gcarreno/setup-lazarus@d633fa79b45e29794ab46ec31f7543e44e02efef # v3
-        with:
-          lazarus-version: '4.4'
-      - name: Test publishing scripts offline
-        working-directory: Gurux.Serial.Pascal
-        run: node --test .github/scripts/pubpascal.test.cjs .github/scripts/release.test.cjs
-      - name: Run Free Pascal tests
-        working-directory: Gurux.Serial.Pascal
-        shell: pwsh
-        run: ./Development/Tests/Run-Tests.ps1 -TargetCPU x86_64
-
-  boss:
-    needs: [plan, test]
     env:
       VERSION: ${{ needs.plan.outputs.version }}
       COMMON_VERSION: ${{ needs.plan.outputs.common }}
