@@ -1,0 +1,11 @@
+*.ppu
+*.dcu
+*.exe
+*.bpl
+*.dcp
+*.o
+*.rsj
+*.local
+__history/
+Development/EchoClient.dpr
+/Development/Tests

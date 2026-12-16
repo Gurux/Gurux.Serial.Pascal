@@ -1,0 +1,10 @@
+{
+  "name": "Gurux.Serial.Pascal",
+  "version": "0.0.0",
+  "description": "Serial port communication for Free Pascal on Windows and Linux and Delphi on Windows.",
+  "dependencies": {
+    "github.com/Gurux/Gurux.Common.Pascal": "*"
+  },
+  "mainsrc": "Development/",
+  "projects": []
+}

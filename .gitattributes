@@ -1,0 +1,5 @@
+* text=auto
+*.pas text eol=crlf export-subst
+*.dpr text eol=crlf export-subst
+*.dpk text eol=crlf export-subst
+Development/Tests/run-linux.sh text eol=lf

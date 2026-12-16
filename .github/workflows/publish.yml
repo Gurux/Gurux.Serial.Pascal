@@ -1,0 +1,125 @@
+name: Publish Boss and PubPascal
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without v (blank for automatic)
+        required: false
+        type: string
+      common_version:
+        description: Common version without v (blank for latest stable)
+        required: false
+        type: string
+      register_pubpascal:
+        description: Submit the initial PubPascal listing for review
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  queue: max
+
+jobs:
+  plan:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.repository == 'Gurux/Gurux.Serial.Pascal'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      common: ${{ steps.plan.outputs.common }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          MANUAL_VERSION: ${{ inputs.version }}
+          MANUAL_COMMON: ${{ inputs.common_version }}
+        run: node .github/scripts/release.cjs
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: Gurux.Serial.Pascal
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: Gurux/Gurux.Common.Pascal
+          ref: refs/tags/v${{ needs.plan.outputs.common }}
+          path: Gurux.Common.Pascal
+          persist-credentials: false
+      - uses: gcarreno/setup-lazarus@d633fa79b45e29794ab46ec31f7543e44e02efef # v3
+        with:
+          lazarus-version: '4.4'
+      - name: Test publishing scripts offline
+        working-directory: Gurux.Serial.Pascal
+        run: node --test .github/scripts/pubpascal.test.cjs .github/scripts/release.test.cjs
+      - name: Run Free Pascal tests
+        working-directory: Gurux.Serial.Pascal
+        shell: pwsh
+        run: ./Development/Tests/Run-Tests.ps1 -TargetCPU x86_64
+
+  boss:
+    needs: [plan, test]
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      COMMON_VERSION: ${{ needs.plan.outputs.common }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Publish versioned manifests on a new tag
+        run: |
+          set -euo pipefail
+          for file in boss.json pubpascal.json; do
+            jq '.version = env.VERSION | .dependencies["github.com/Gurux/Gurux.Common.Pascal"] = env.COMMON_VERSION' "$file" > "$file.tmp"
+            mv "$file.tmp" "$file"
+          done
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Release v$VERSION" -- boss.json pubpascal.json
+          tag="refs/tags/v$VERSION"
+          if git ls-remote --exit-code origin "$tag" > /dev/null; then
+            git fetch --depth=2 origin "$tag"
+            test "$(git rev-parse FETCH_HEAD^)" = "$GITHUB_SHA"
+            git diff --exit-code HEAD FETCH_HEAD
+          else
+            git push origin "HEAD:$tag"
+          fi
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes "Release v$VERSION"
+          fi
+
+  pubpascal:
+    needs: [plan, boss]
+    runs-on: ubuntu-latest
+    environment: pubpascal
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Register PubPascal version
+        env:
+          SUPABASE_URL: ${{ secrets.PUBPASCAL_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.PUBPASCAL_SUPABASE_KEY }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          REGISTER: ${{ github.event_name == 'push' || inputs.register_pubpascal }}
+          EMAIL: ${{ secrets.PUBPASCAL_EMAIL }}
+          PASSWORD: ${{ secrets.PUBPASCAL_PASSWORD }}
+        run: node .github/scripts/pubpascal.cjs
